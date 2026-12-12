@@ -57,6 +57,7 @@ public class MainActivity extends AppCompatActivity {
     private Callback<Uri> csvCallback;
     private ActivityResultLauncher<String> cameraPermission;
     private ActivityResultLauncher<String> createCsv;
+    private ActivityResultLauncher<String> createZip;
 
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -66,6 +67,10 @@ public class MainActivity extends AppCompatActivity {
             if (cb != null) cb.call(granted);
         });
         createCsv = registerForActivityResult(new ActivityResultContracts.CreateDocument("text/csv"), uri -> {
+            Callback<Uri> cb = csvCallback; csvCallback = null;
+            if (cb != null && uri != null) cb.call(uri);
+        });
+        createZip = registerForActivityResult(new ActivityResultContracts.CreateDocument("application/zip"), uri -> {
             Callback<Uri> cb = csvCallback; csvCallback = null;
             if (cb != null && uri != null) cb.call(uri);
         });
@@ -185,6 +190,12 @@ public class MainActivity extends AppCompatActivity {
     public void createCsvFile(String fileName, Callback<Uri> callback) {
         csvCallback = callback;
         createCsv.launch(fileName);
+    }
+
+    /** 保存先を選んでもらい、ZIPファイルのUriを返す。 */
+    public void createZipFile(String fileName, Callback<Uri> callback) {
+        csvCallback = callback;
+        createZip.launch(fileName);
     }
 
     public void toast(String s) {

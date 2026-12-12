@@ -104,6 +104,15 @@ public class ScreensTest {
         return null;
     }
 
+    private static ZoomImageView findZoom(View v) {
+        if (v instanceof ZoomImageView) return (ZoomImageView) v;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) { ZoomImageView z = findZoom(g.getChildAt(i)); if (z != null) return z; }
+        }
+        return null;
+    }
+
     private View clickableAncestor(View v) {
         while (v != null && !v.isClickable()) v = (View) v.getParent();
         return v;
@@ -139,6 +148,24 @@ public class ScreensTest {
         clickableAncestor(findText(root, "三井のリパーク")).performClick();
         shot("4_edit");
         assertTrue(currentScreen() instanceof EditScreen);
+        // 画像をタップすると全画面で開き、拡大できる
+        View zoomChip = findText(activity.getWindow().getDecorView(), "タップで拡大");
+        assertNotNull(zoomChip);
+        clickableAncestor(zoomChip).performClick();
+        settle();
+        android.app.Dialog viewer = org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue(viewer.isShowing());
+        ZoomImageView zoom = findZoom(viewer.getWindow().getDecorView());
+        assertNotNull(zoom);
+        viewer.getWindow().getDecorView().measure(View.MeasureSpec.makeMeasureSpec(1179, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2553, View.MeasureSpec.EXACTLY));
+        viewer.getWindow().getDecorView().layout(0, 0, 1179, 2553);
+        zoom.fit();
+        assertEquals(1f, zoom.zoom(), 0.01f);
+        zoom.zoomBy(3f, 500, 800);
+        assertEquals(3f, zoom.zoom(), 0.01f);
+        zoom.zoomBy(100f, 500, 800);
+        assertEquals(ZoomImageView.MAX_ZOOM, zoom.zoom(), 0.01f);
+        viewer.dismiss();
         activity.getOnBackPressedDispatcher().onBackPressed();
         settle();
         assertTrue(currentScreen() instanceof ListScreen);

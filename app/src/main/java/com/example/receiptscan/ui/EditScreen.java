@@ -1,6 +1,8 @@
 package com.example.receiptscan.ui;
 
+import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
+import android.graphics.Color;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -70,6 +72,20 @@ public class EditScreen extends Screen {
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             iv.setImageBitmap(image);
             imageBox.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+            // タップで全画面にして拡大できる
+            TextView zoom = Ui.text(host, "タップで拡大", 12, Color.WHITE, false);
+            zoom.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_zoom, 0, 0, 0);
+            zoom.setCompoundDrawableTintList(ColorStateList.valueOf(Color.WHITE));
+            zoom.setCompoundDrawablePadding(Ui.dp(host, 4));
+            zoom.setGravity(Gravity.CENTER_VERTICAL);
+            zoom.setBackground(Ui.round(host, 0x99000000, 14, 0));
+            zoom.setPadding(Ui.dp(host, 8), Ui.dp(host, 4), Ui.dp(host, 10), Ui.dp(host, 4));
+            FrameLayout.LayoutParams zp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+            zp.setMargins(0, 0, Ui.dp(host, 8), Ui.dp(host, 8));
+            imageBox.addView(zoom, zp);
+            imageBox.setContentDescription("領収書画像（タップで拡大）");
+            imageBox.setOnClickListener(v -> ImageViewer.show(host, receipt.imagePath));
+            Ui.rippleForeground(imageBox);
         } else {
             TextView none = Ui.text(host, "画像なし", 14, Ui.SUB, false);
             none.setGravity(Gravity.CENTER);

@@ -1,5 +1,6 @@
 package com.example.receiptscan.ui;
 
+import android.app.AlertDialog;
 import android.graphics.Bitmap;
 import android.text.TextUtils;
 import android.view.Gravity;
@@ -14,6 +15,7 @@ import com.example.receiptscan.R;
 import com.example.receiptscan.data.ReceiptEntity;
 import com.example.receiptscan.util.CsvExporter;
 import com.example.receiptscan.util.ImageStore;
+import com.example.receiptscan.util.ZipExporter;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
 import java.io.Writer;
@@ -133,10 +135,23 @@ public class ListScreen extends Screen {
         return box;
     }
 
+    /** CSVだけか、CSVと画像をまとめたZIPかを選んでもらう。 */
     private void export() {
         if (data == null || data.isEmpty()) { host.toast("出力する領収書がありません"); return; }
-        String name = "receipts_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.JAPAN).format(new Date()) + ".csv";
-        host.createCsvFile(name, uri -> host.io.execute(() -> {
+        new AlertDialog.Builder(host).setTitle("エクスポート")
+            .setItems(new String[] {"CSV＋領収書画像（ZIP）", "CSVのみ"}, (d, which) -> {
+                if (which == 0) exportZip(); else exportCsv();
+            })
+            .setNegativeButton("キャンセル", null)
+            .show();
+    }
+
+    private static String stamp() {
+        return new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.JAPAN).format(new Date());
+    }
+
+    private void exportCsv() {
+        host.createCsvFile("receipts_" + stamp() + ".csv", uri -> host.io.execute(() -> {
             List<ReceiptEntity> all = host.db.receipts().all();
             try (OutputStream os = host.getContentResolver().openOutputStream(uri);
                  Writer w = new OutputStreamWriter(os, StandardCharsets.UTF_8)) {
@@ -144,6 +159,18 @@ public class ListScreen extends Screen {
                 host.toast(all.size() + "件をCSVに出力しました");
             } catch (Exception e) {
                 host.toast("CSV出力に失敗しました: " + e.getMessage());
+            }
+        }));
+    }
+
+    private void exportZip() {
+        host.createZipFile("receipts_" + stamp() + ".zip", uri -> host.io.execute(() -> {
+            List<ReceiptEntity> all = host.db.receipts().all();
+            try (OutputStream os = host.getContentResolver().openOutputStream(uri)) {
+                int images = ZipExporter.write(os, all);
+                host.toast(all.size() + "件（画像" + images + "枚）をZIPに出力しました");
+            } catch (Exception e) {
+                host.toast("出力に失敗しました: " + e.getMessage());
             }
         }));
     }
