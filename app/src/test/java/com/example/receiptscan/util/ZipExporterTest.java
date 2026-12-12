@@ -27,7 +27,7 @@ public class ZipExporterTest {
         return r;
     }
 
-    @Test public void csvNamesEachImageInTheZip() throws Exception {
+    @Test public void imagesAreNamedAfterTheirRow() throws Exception {
         File a = tmp.newFile("receipt_1.jpg");
         Files.write(a.toPath(), new byte[] {1, 2, 3});
         File b = tmp.newFile("receipt_2.jpg");
@@ -35,7 +35,7 @@ public class ZipExporterTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         int images = ZipExporter.write(out, Arrays.asList(
             receipt(12, "2026/12/05", "三井のリパーク", a.getPath()),
-            receipt(7, "", "日付なし", b.getPath()),
+            receipt(7, "", "A/B:店*?", b.getPath()),
             receipt(3, "2026/11/23", "画像なし", ""),
             receipt(4, "2026/11/24", "画像が消えた", new File(tmp.getRoot(), "gone.jpg").getPath())));
         assertEquals(2, images);
@@ -51,14 +51,15 @@ public class ZipExporterTest {
                 entries.put(e.getName(), buf.toByteArray());
             }
         }
-        assertEquals(Arrays.asList("receipts.csv", "images/20261205_0012.jpg", "images/nodate_0007.jpg"),
+        assertEquals(Arrays.asList("receipts.csv", "images/20261205_三井のリパーク_100円_0012.jpg", "images/日付なし_AB店_100円_0007.jpg"),
             Arrays.asList(entries.keySet().toArray()));
-        assertArrayEquals(new byte[] {1, 2, 3}, entries.get("images/20261205_0012.jpg"));
+        assertArrayEquals(new byte[] {1, 2, 3}, entries.get("images/20261205_三井のリパーク_100円_0012.jpg"));
+        // 会計ソフトに取り込めるよう、CSVは「CSVのみ」と同じ6列のまま
         String csv = new String(entries.get("receipts.csv"), StandardCharsets.UTF_8);
-        assertEquals("﻿取引日,取引先,摘要,金額,借方,貸方,画像ファイル\r\n"
-            + "\"2026/12/05\",\"三井のリパーク\",\"\",\"100\",\"旅費交通費\",\"現金\",\"images/20261205_0012.jpg\"\r\n"
-            + "\"\",\"日付なし\",\"\",\"100\",\"旅費交通費\",\"現金\",\"images/nodate_0007.jpg\"\r\n"
-            + "\"2026/11/23\",\"画像なし\",\"\",\"100\",\"旅費交通費\",\"現金\",\"\"\r\n"
-            + "\"2026/11/24\",\"画像が消えた\",\"\",\"100\",\"旅費交通費\",\"現金\",\"\"\r\n", csv);
+        assertEquals("\uFEFF取引日,取引先,摘要,金額,借方,貸方\r\n"
+            + "\"2026/12/05\",\"三井のリパーク\",\"\",\"100\",\"旅費交通費\",\"現金\"\r\n"
+            + "\"\",\"A/B:店*?\",\"\",\"100\",\"旅費交通費\",\"現金\"\r\n"
+            + "\"2026/11/23\",\"画像なし\",\"\",\"100\",\"旅費交通費\",\"現金\"\r\n"
+            + "\"2026/11/24\",\"画像が消えた\",\"\",\"100\",\"旅費交通費\",\"現金\"\r\n", csv);
     }
 }
