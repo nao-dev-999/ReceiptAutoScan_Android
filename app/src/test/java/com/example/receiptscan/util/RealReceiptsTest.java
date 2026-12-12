@@ -1,8 +1,9 @@
 package com.example.receiptscan.util;
 
-import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.io.BufferedReader;
+import java.io.File;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
@@ -22,35 +23,31 @@ public class RealReceiptsTest {
     private static final List<String> DEBITS = Arrays.asList("旅費交通費", "消耗品費", "会議費", "接待交際費", "雑費");
     private static final List<String> CREDITS = Arrays.asList("現金", "未払金", "普通預金");
 
-    private static final String[] FILES = {
-        "tullys_1115_a", "tullys_1115_b", "tullys_1205", "starbucks", "sanmarc",
-        "doutor_rotated", "renoir_rotated", "repark", "jr_charge", "tobu_charge",
-    };
+    /** 1枚ずつ確かめ、外れたものをまとめて報告する。 */
+    @Test public void readsRealReceipts() throws Exception {
+        File dir = new File(RealReceiptsTest.class.getResource("/receipts").toURI());
+        String[] names = dir.list((d, n) -> n.endsWith(".tsv"));
+        Arrays.sort(names);
+        assertTrue(names.length >= 29);
+        List<String> errors = new ArrayList<>();
+        for (String file : names) {
+            String name = file.substring(0, file.length() - 4);
+            Map<String, String> expect = new HashMap<>();
+            List<ReceiptParser.Line> lines = new ArrayList<>();
+            load(name, expect, lines);
+            ReceiptParser.Result r = ReceiptParser.parse(lines, DEBITS, CREDITS, TODAY);
+            String date = expect.get("date");
+            diff(errors, name, "date", "TODAY".equals(date) ? TODAY : date, r.date);
+            diff(errors, name, "store", expect.get("store"), r.store);
+            diff(errors, name, "amount", expect.get("amount"), r.amount);
+            diff(errors, name, "debit", expect.get("debit"), r.debit);
+            diff(errors, name, "credit", expect.getOrDefault("credit", "現金"), r.credit);
+        }
+        assertTrue(String.join("\n", errors), errors.isEmpty());
+    }
 
-    @Test public void tullys1115a() { check("tullys_1115_a"); }
-    @Test public void tullys1115b() { check("tullys_1115_b"); }
-    @Test public void tullys1205() { check("tullys_1205"); }
-    @Test public void starbucks() { check("starbucks"); }
-    @Test public void sanmarc() { check("sanmarc"); }
-    @Test public void doutorRotated() { check("doutor_rotated"); }
-    @Test public void renoirRotated() { check("renoir_rotated"); }
-    @Test public void repark() { check("repark"); }
-    @Test public void jrCharge() { check("jr_charge"); }
-    @Test public void tobuCharge() { check("tobu_charge"); }
-
-    @Test public void allFilesAreCovered() { assertEquals(10, FILES.length); }
-
-    private void check(String name) {
-        Map<String, String> expect = new HashMap<>();
-        List<ReceiptParser.Line> lines = new ArrayList<>();
-        load(name, expect, lines);
-        ReceiptParser.Result r = ReceiptParser.parse(lines, DEBITS, CREDITS, TODAY);
-        String date = expect.get("date");
-        assertEquals(name + " date", "TODAY".equals(date) ? TODAY : date, r.date);
-        assertEquals(name + " store", expect.get("store"), r.store);
-        assertEquals(name + " amount", expect.get("amount"), r.amount);
-        assertEquals(name + " debit", expect.get("debit"), r.debit);
-        assertEquals(name + " credit", "現金", r.credit);
+    private static void diff(List<String> errors, String name, String field, String want, String got) {
+        if (!want.equals(got)) errors.add(name + " " + field + ": expected [" + want + "] but was [" + got + "]");
     }
 
     private static void load(String name, Map<String, String> expect, List<ReceiptParser.Line> lines) {
