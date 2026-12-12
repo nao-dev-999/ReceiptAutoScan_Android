@@ -1,1 +1,9 @@
-<resources><style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar"><item name="android:fontFamily">sans</item><item name="android:colorAccent">#176B5B</item></style></resources>
+<resources>
+    <style name="AppTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="colorPrimary">#1F5F8B</item>
+        <item name="colorPrimaryDark">#1F5F8B</item>
+        <item name="colorAccent">#1F5F8B</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>

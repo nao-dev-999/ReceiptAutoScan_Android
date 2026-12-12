@@ -14,7 +14,13 @@ import org.robolectric.RobolectricTestRunner;
 /** 旧バージョン（v1）の端末内データが v2 に引き継がれることを確認する。 */
 @RunWith(RobolectricTestRunner.class)
 public class MigrationTest {
-    @Test public void migratesV1Data() {
+    /** Room は画面スレッドからの DB 操作を禁止しているので、別スレッドで実行して待つ。 */
+    static <T> T bg(java.util.concurrent.Callable<T> task) throws Exception {
+        java.util.concurrent.ExecutorService e = java.util.concurrent.Executors.newSingleThreadExecutor();
+        try { return e.submit(task).get(); } finally { e.shutdown(); }
+    }
+
+    @Test public void migratesV1Data() throws Exception {
         Context c = ApplicationProvider.getApplicationContext();
         // v1 の Room が作っていたテーブルを再現する
         SQLiteDatabase old = SQLiteDatabase.openOrCreateDatabase(c.getDatabasePath("receipt_scan.db"), null);
@@ -27,7 +33,7 @@ public class MigrationTest {
         old.close();
 
         ReceiptDatabase db = ReceiptDatabase.get(c);
-        List<ReceiptEntity> rows = db.receipts().all();
+        List<ReceiptEntity> rows = bg(() -> db.receipts().all());
         assertEquals(2, rows.size());
         ReceiptEntity r = rows.get(0);
         assertEquals("2026/12/05", r.date);
@@ -39,11 +45,11 @@ public class MigrationTest {
         assertEquals("", r.imagePath);
         assertEquals("", rows.get(1).debit); // 未分類は未選択にする
 
-        List<AccountEntity> credits = db.accounts().bySide(AccountEntity.CREDIT);
+        List<AccountEntity> credits = bg(() -> db.accounts().bySide(AccountEntity.CREDIT));
         assertEquals("現金", credits.get(0).name);
-        assertTrue(db.accounts().enabledBySide(AccountEntity.DEBIT).size() > 5);
-        assertTrue(db.accounts().add(AccountEntity.CREDIT, "クレジットカード"));
-        assertEquals(false, db.accounts().add(AccountEntity.CREDIT, "現金"));
+        assertTrue(bg(() -> db.accounts().enabledBySide(AccountEntity.DEBIT)).size() > 5);
+        assertTrue(bg(() -> db.accounts().add(AccountEntity.CREDIT, "クレジットカード")));
+        assertEquals(false, bg(() -> db.accounts().add(AccountEntity.CREDIT, "現金")));
         db.close();
     }
 }

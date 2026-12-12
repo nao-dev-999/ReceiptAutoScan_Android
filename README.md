@@ -1,31 +1,40 @@
-# ReceiptAutoScan Android v1.0
+# ReceiptAutoScan Android
 
-## 今回の実装内容
-- 自動撮影を廃止し、画面下部の撮影ボタンによる手動撮影に変更
-- カメラ画面を全画面表示し、領収書用のガイド枠を表示
-- Google ML Kit 日本語OCR
-- 撮影画像はキャッシュに一時作成し、OCR完了/失敗後に削除（画像を永続保存しない）
-- OCR結果確認画面：取引日、店舗名、金額、勘定科目、支払方法、摘要
-- 編集ボタンで入力欄を有効化し、保存/キャンセル
-- OCR失敗時は手入力へ切り替え、または再撮影
-- Room(SQLite)による端末内永続化
-- 重複候補（日付・店舗・金額一致）を警告。ユーザー判断で保存可
-- 保存済み一覧、単件編集/削除、チェック選択による複数削除
-- CSV：全件/未出力分/期間指定、UTF-8 BOM、SAF保存
-- CSV出力後もDBの領収書情報は保持（出力済みフラグのみ更新）
+領収書をカメラでスキャンし、OCRで読み取って端末内に保存・CSV出力するアプリ。
 
-## CSV項目
-取引日, 店舗名, 金額, 勘定科目, 支払方法, 摘要
+## 画面構成
+画面下部のフッターでメインウィンドウを切り替える。
 
-## Android Studioでのビルド
-1. ZIPを展開し、Android Studioで `ReceiptAutoScan_Android` フォルダを開く。
-2. SDK Platform 35 と対応する Build Tools をインストール。
-3. Gradle JDKはAndroid Studio推奨JDKを選択。
-4. Gradle Syncを実行（Room依存関係を初回取得するためネット接続が必要）。
-5. `app` を実機で起動し、カメラ権限を許可。
-6. 実機で撮影/OCR/保存/再起動後のDB保持/CSV各モード/複数削除を確認。
+| タブ | 内容 |
+|---|---|
+| スキャン | 撮影中の映像とスキャンボタン。スキャンするとOCR結果（取引先・金額・日付・摘要）のウィンドウが出る。「保存」で確定、「撮り直す」で破棄。 |
+| PC連携 | 枠のみ（準備中） |
+| 一覧 | 件数、エクスポート（全件CSV）、全件削除。各行はサムネイル・日付・取引先・摘要・金額・削除。行をタップで編集画面へ。 |
+| 設定 | 借方科目・貸方科目の編集、CSVフォーマットのカスタマイズ（枠のみ・準備中）。 |
 
-## 注意
-この作業環境からGradle配布物の取得先（services.gradle.org）に接続できず、`assembleDebug` は実行できませんでした。ソース更新とZIP作成は行っていますが、コンパイルおよび実機動作は未検証です。Android Studioで同期・ビルド後にエラーが出た場合は、そのログを共有してください。
+- 編集画面：サムネイル、日付・取引先・摘要・金額、仕訳（借方・貸方）。ヘッダのごみ箱でこの1件を削除、保存で確定。
+- 勘定科目編集：ON/OFF、∧∨で並び替え、＋で追加。ONの科目だけが仕訳の選択肢に出る。
+- 同じ日付・取引先・金額のデータがあると、保存前に確認を出す。
 
-Gradle wrapperはAGP 8.7.3との互換性を考慮し、Gradle 8.9を指定しています。
+## データ
+- Room(SQLite)で端末内に保存。DBバージョン2（v1からの移行あり：勘定科目→借方、支払方法→貸方、日付は yyyy/MM/dd に統一）。
+- 領収書画像はアプリ専用領域（`files/receipts`）に縮小して保存し、削除時に一緒に消す。
+- CSV列：取引日, 取引先, 摘要, 金額, 借方, 貸方（UTF-8 BOM付き、CRLF）。
+
+## コード構成
+- `MainActivity` … フッターと画面の切り替え
+- `ui/` … 各画面（`ScanScreen` `ListScreen` `EditScreen` `SettingsScreen` `AccountListScreen` `PlaceholderScreen`）
+- `data/` … Room（`ReceiptEntity` `AccountEntity` と DAO、移行処理）
+- `util/` … OCRテキストの解析（`ReceiptParser`）、画像保存、CSV出力
+
+## ビルドとテスト
+Android Studio でこのフォルダを開き、Gradle Sync 後に `app` を実行する（SDK Platform 35）。
+
+```
+./gradlew assembleDebug
+./gradlew testDebugUnitTest
+```
+
+テストは OCR 解析・CSV 出力の単体テストと、Robolectric による DB 移行・各画面の動作確認。
+画面テストを実行すると `app/build/screenshots/` に各画面の画像が保存される。
+カメラ撮影と実際のOCR精度は実機で確認すること。

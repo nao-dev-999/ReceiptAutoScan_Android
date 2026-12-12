@@ -55,6 +55,8 @@ public class ScanScreen extends Screen {
     /** 結果ウィンドウ表示中の、まだ保存していないデータ。画像は保存済みのファイル。 */
     private ReceiptEntity pending;
     private boolean busy;
+    /** 画面が表示中か。読取中に別タブへ移ったら結果を捨てるために使う。 */
+    private boolean shown;
 
     public ScanScreen(MainActivity host) { super(host); }
 
@@ -137,7 +139,7 @@ public class ScanScreen extends Screen {
     }
 
     @Override public void onShown() {
-        if (recognizer == null) recognizer = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
+        shown = true;
         host.requestCamera(granted -> {
             if (granted) { message.setText(""); bindCamera(); }
             else message.setText("カメラの権限がありません。\n端末の設定でカメラを許可してください。");
@@ -145,6 +147,7 @@ public class ScanScreen extends Screen {
     }
 
     @Override public void onHidden() {
+        shown = false;
         if (provider != null) provider.unbindAll();
         imageCapture = null;
         discard();
@@ -201,6 +204,7 @@ public class ScanScreen extends Screen {
             List<String> credits = names(host.db.accounts().enabledBySide(AccountEntity.CREDIT));
             host.runOnUiThread(() -> {
                 try {
+                    if (recognizer == null) recognizer = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
                     InputImage image = InputImage.fromFilePath(host, Uri.fromFile(saved));
                     recognizer.process(image)
                         .addOnSuccessListener(text -> showResult(saved, ReceiptParser.parse(text.getText(), debits, credits, today()), true))
@@ -212,9 +216,9 @@ public class ScanScreen extends Screen {
         });
     }
 
-    private void showResult(File image, ReceiptParser.Result r, boolean ok) {
+    void showResult(File image, ReceiptParser.Result r, boolean ok) {
         setBusy(false);
-        if (imageCapture == null) { host.io.execute(() -> ImageStore.delete(image.getAbsolutePath())); return; } // 読取中に画面を離れた
+        if (!shown) { host.io.execute(() -> ImageStore.delete(image.getAbsolutePath())); return; } // 読取中に画面を離れた
         pending = new ReceiptEntity();
         pending.imagePath = image.getAbsolutePath();
         pending.debit = r.debit;

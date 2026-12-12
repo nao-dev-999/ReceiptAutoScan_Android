@@ -112,7 +112,8 @@ public class MainActivity extends AppCompatActivity {
             icon.setImageResource(TAB_ICONS[i]);
             item.addView(icon, new LinearLayout.LayoutParams(Ui.dp(this, 24), Ui.dp(this, 24)));
             TextView label = Ui.text(this, TAB_LABELS[i], 11, Ui.SUB, false);
-            item.addView(label);
+            label.setGravity(Gravity.CENTER);
+            item.addView(label, new LinearLayout.LayoutParams(-1, -2));
             item.setContentDescription(TAB_LABELS[i]);
             item.setOnClickListener(v -> selectTab(tab));
             tabIcons[i] = icon; tabTexts[i] = label;
