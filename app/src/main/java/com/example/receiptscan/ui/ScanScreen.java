@@ -23,6 +23,7 @@ import com.example.receiptscan.MainActivity;
 import com.example.receiptscan.data.AccountEntity;
 import com.example.receiptscan.data.ReceiptEntity;
 import com.example.receiptscan.util.ImageStore;
+import com.example.receiptscan.util.OcrDump;
 import com.example.receiptscan.util.ReceiptParser;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mlkit.vision.common.InputImage;
@@ -207,7 +208,11 @@ public class ScanScreen extends Screen {
                     if (recognizer == null) recognizer = TextRecognition.getClient(new JapaneseTextRecognizerOptions.Builder().build());
                     InputImage image = InputImage.fromFilePath(host, Uri.fromFile(saved));
                     recognizer.process(image)
-                        .addOnSuccessListener(text -> showResult(saved, ReceiptParser.parse(text.getText(), debits, credits, today()), true))
+                        .addOnSuccessListener(text -> {
+                            ReceiptParser.Result r = ReceiptParser.parse(text.getText(), debits, credits, today());
+                            if (OcrDump.enabled(host)) host.io.execute(() -> OcrDump.save(host, saved, text, r));
+                            showResult(saved, r, true);
+                        })
                         .addOnFailureListener(e -> showResult(saved, ReceiptParser.parse("", debits, credits, today()), false));
                 } catch (Exception e) {
                     showResult(saved, ReceiptParser.parse("", debits, credits, today()), false);
@@ -258,13 +263,13 @@ public class ScanScreen extends Screen {
         storeField.setText(""); amountField.setText(""); dateField.setText(""); purposeField.setText("");
     }
 
-    private static List<String> names(List<AccountEntity> list) {
+    static List<String> names(List<AccountEntity> list) {
         List<String> out = new ArrayList<>();
         for (AccountEntity a : list) out.add(a.name);
         return out;
     }
 
-    private static String today() {
+    static String today() {
         return new SimpleDateFormat("yyyy/MM/dd", Locale.JAPAN).format(new Date());
     }
 }

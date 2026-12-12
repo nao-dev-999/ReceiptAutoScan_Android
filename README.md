@@ -38,3 +38,19 @@ Android Studio でこのフォルダを開き、Gradle Sync 後に `app` を実�
 テストは OCR 解析・CSV 出力の単体テストと、Robolectric による DB 移行・各画面の動作確認。
 画面テストを実行すると `app/build/screenshots/` に各画面の画像が保存される。
 カメラ撮影と実際のOCR精度は実機で確認すること。
+
+## 開発用：OCRの生テキストを取り出す
+
+読み取りルールを調べるため、デバッグビルド（Android Studio から入れたアプリ）では、スキャンするたびに
+OCRの生テキストと各行の位置を、画像と同じ場所に `receipt_XXXX.jpg.ocr.json` として保存します。
+リリースビルドでは保存しません。
+
+- 保存済みの画像をまとめて読み取り直すとき：設定画面の「開発者向け」→「保存済み画像を再OCRして生テキストを保存」
+- PCへの取り出し（PowerShell）：
+
+```powershell
+mkdir "$HOME\Desktop\receipts"
+foreach ($f in (adb shell run-as com.example.receiptscan ls files/receipts)) { $f = $f.Trim(); cmd /c "adb exec-out run-as com.example.receiptscan cat files/receipts/$f > `"$HOME\Desktop\receipts\$f`"" }
+```
+
+領収書には個人情報が含まれるため、取り出した画像や ocr.json はリポジトリにコミットしないこと。

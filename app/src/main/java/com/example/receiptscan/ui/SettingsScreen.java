@@ -5,6 +5,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import com.example.receiptscan.MainActivity;
 import com.example.receiptscan.data.AccountEntity;
+import com.example.receiptscan.util.OcrDump;
+import java.util.List;
 
 /** 設定画面。勘定科目編集（借方・貸方）とエクスポート設定。 */
 public class SettingsScreen extends Screen {
@@ -34,6 +36,32 @@ public class SettingsScreen extends Screen {
         export.addView(Ui.textButton(host, "CSVフォーマットをカスタマイズ", Ui.PRIMARY,
             v -> host.push(new PlaceholderScreen(host, "CSVフォーマット", true))), Ui.matchWrap(host, 4));
         body.addView(export, Ui.matchWrap(host, 12));
+
+        if (OcrDump.enabled(host)) body.addView(debugCard(), Ui.matchWrap(host, 12));
         return root;
+    }
+
+    /** 開発用（デバッグビルドだけに出る）。読み取りルールの調査用にOCRの生テキストを保存する。 */
+    private View debugCard() {
+        LinearLayout card = Ui.card(host);
+        card.addView(Ui.text(host, "開発者向け", 13, Ui.SUB, true));
+        card.addView(Ui.text(host, "スキャン時に、読み取った生テキストを画像と同じ場所（files/receipts）に保存しています。"
+            + "下のボタンで、保存済みの画像をすべて読み取り直して作り直します。", 13, Ui.SUB, false), Ui.matchWrap(host, 4));
+        card.addView(Ui.textButton(host, "保存済み画像を再OCRして生テキストを保存", Ui.PRIMARY, v -> redump(v)), Ui.matchWrap(host, 4));
+        return card;
+    }
+
+    private void redump(View button) {
+        button.setEnabled(false);
+        host.toast("読み取り中です…");
+        host.io.execute(() -> {
+            List<String> debits = ScanScreen.names(host.db.accounts().enabledBySide(AccountEntity.DEBIT));
+            List<String> credits = ScanScreen.names(host.db.accounts().enabledBySide(AccountEntity.CREDIT));
+            int n = OcrDump.redumpAll(host, debits, credits, ScanScreen.today());
+            host.runOnUiThread(() -> {
+                button.setEnabled(true);
+                host.toast(n + "件の生テキストを保存しました");
+            });
+        });
     }
 }

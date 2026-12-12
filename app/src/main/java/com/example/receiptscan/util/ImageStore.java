@@ -68,6 +68,8 @@ public final class ImageStore {
     }
 
     public static void delete(String path) {
-        if (path != null && !path.isEmpty()) new File(path).delete();
+        if (path == null || path.isEmpty()) return;
+        new File(path).delete();
+        new File(path + ".ocr.json").delete(); // 開発用のOCR生テキスト（OcrDump）
     }
 }
