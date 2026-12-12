@@ -58,7 +58,7 @@ public final class OcrDump {
                 try {
                     fileFor(f).delete();
                     Text text = Tasks.await(recognizer.process(InputImage.fromFilePath(c, Uri.fromFile(f))));
-                    save(c, f, text, ReceiptParser.parse(text.getText(), debits, credits, today));
+                    save(c, f, text, ReceiptParser.parse(OcrLines.from(text), debits, credits, today));
                     if (fileFor(f).exists()) ok++;
                 } catch (Exception ignored) { } // 1枚失敗しても残りは続ける
             }

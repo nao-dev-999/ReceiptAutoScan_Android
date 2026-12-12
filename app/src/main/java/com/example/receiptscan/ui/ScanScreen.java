@@ -24,6 +24,7 @@ import com.example.receiptscan.data.AccountEntity;
 import com.example.receiptscan.data.ReceiptEntity;
 import com.example.receiptscan.util.ImageStore;
 import com.example.receiptscan.util.OcrDump;
+import com.example.receiptscan.util.OcrLines;
 import com.example.receiptscan.util.ReceiptParser;
 import com.google.common.util.concurrent.ListenableFuture;
 import com.google.mlkit.vision.common.InputImage;
@@ -73,6 +74,13 @@ public class ScanScreen extends Screen {
         message.setShadowLayer(4, 1, 1, Color.BLACK);
         message.setPadding(Ui.dp(host, 24), 0, Ui.dp(host, 24), 0);
         root.addView(message, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+
+        // 横向き・背景入り・折れの写真は読み取りが大きく落ちるため、撮り方を常に表示する
+        TextView tip = Ui.text(host, "領収書を縦向きにして、文字がまっすぐ・画面いっぱいになるように撮ってください", 13, Color.WHITE, false);
+        tip.setGravity(Gravity.CENTER);
+        tip.setBackgroundColor(0x99000000);
+        tip.setPadding(Ui.dp(host, 16), Ui.dp(host, 8), Ui.dp(host, 16), Ui.dp(host, 8));
+        root.addView(tip, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
 
         LinearLayout bottom = Ui.vertical(host);
         bottom.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -209,7 +217,7 @@ public class ScanScreen extends Screen {
                     InputImage image = InputImage.fromFilePath(host, Uri.fromFile(saved));
                     recognizer.process(image)
                         .addOnSuccessListener(text -> {
-                            ReceiptParser.Result r = ReceiptParser.parse(text.getText(), debits, credits, today());
+                            ReceiptParser.Result r = ReceiptParser.parse(OcrLines.from(text), debits, credits, today());
                             if (OcrDump.enabled(host)) host.io.execute(() -> OcrDump.save(host, saved, text, r));
                             showResult(saved, r, true);
                         })
