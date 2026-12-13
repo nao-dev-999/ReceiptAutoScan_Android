@@ -125,7 +125,7 @@ public class ScreensTest {
         image.createNewFile();
         ReceiptParser.Result r = ReceiptParser.parse("セブン-イレブン\n2026/12/10\n文房具\n合計 ¥1,280\n現金",
             Arrays.asList("旅費交通費", "消耗品費"), Arrays.asList("現金", "未払金"), "2026/01/01");
-        scan.showResult(image, r, true);
+        scan.showResult(image, r, true, Arrays.asList("旅費交通費", "消耗品費"), Arrays.asList("現金", "未払金"));
         shot("2_scan_result");
         // 同じ日付・取引先・金額が既にあれば確認ダイアログが出る（ここでは重複なし）
         assertNotNull(findText(activity.getWindow().getDecorView(), "スキャン結果"));
@@ -135,7 +135,7 @@ public class ScreensTest {
         ReceiptEntity saved = bg(() -> activity.db.receipts().all()).get(0);
         assertEquals("2026/12/10", saved.date);
         assertEquals("1280", saved.amount);
-        assertEquals("消耗品費", saved.debit);
+        assertEquals("消耗品費", saved.debit); // 結果ウィンドウの借方（推定値）がそのまま保存される
         assertEquals("現金", saved.credit);
         assertTrue(saved.imagePath.endsWith("scan.jpg"));
     }
@@ -166,9 +166,24 @@ public class ScreensTest {
         zoom.zoomBy(100f, 500, 800);
         assertEquals(ZoomImageView.MAX_ZOOM, zoom.zoom(), 0.01f);
         viewer.dismiss();
+        settle();
+        // 変更して戻ると保存するか確認し、「保存しない」で一覧に戻る（DBは変わらない）
+        EditScreen edit = (EditScreen) currentScreen();
+        assertTrue(!edit.changed());
+        View storeLabel = findText(activity.getWindow().getDecorView(), "取引先");
+        android.widget.EditText store = (android.widget.EditText) ((ViewGroup) storeLabel.getParent()).getChildAt(1);
+        store.setText("三井のリパーク 2");
+        assertTrue(edit.changed());
         activity.getOnBackPressedDispatcher().onBackPressed();
         settle();
+        assertTrue(currentScreen() instanceof EditScreen);
+        android.app.AlertDialog ask = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue(ask.isShowing());
+        shot("4b_edit_unsaved");
+        ask.getButton(android.app.AlertDialog.BUTTON_NEGATIVE).performClick();
+        settle();
         assertTrue(currentScreen() instanceof ListScreen);
+        assertEquals("三井のリパーク", bg(() -> activity.db.receipts().all()).get(0).store);
 
         activity.selectTab(MainActivity.TAB_SETTINGS);
         shot("5_settings");
@@ -178,6 +193,8 @@ public class ScreensTest {
 
         activity.selectTab(MainActivity.TAB_PC);
         shot("7_pc");
+        assertNotNull(findText(activity.getWindow().getDecorView(), "ZIPを作ってドライブに保存"));
+        assertNotNull(findText(activity.getWindow().getDecorView(), "保存されている領収書：2件"));
         assertEquals(5, bg(() -> activity.db.accounts().bySide(AccountEntity.CREDIT)).size());
     }
 

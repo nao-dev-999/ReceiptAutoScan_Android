@@ -10,6 +10,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
+import android.widget.Spinner;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.camera.core.CameraSelector;
@@ -53,6 +54,8 @@ public class ScanScreen extends Screen {
     private TextView message;
     private LinearLayout resultWindow;
     private EditText storeField, amountField, dateField, purposeField;
+    private LinearLayout journal;
+    private Spinner debitSpinner, creditSpinner;
 
     /** 結果ウィンドウ表示中の、まだ保存していないデータ。画像は保存済みのファイル。 */
     private ReceiptEntity pending;
@@ -134,6 +137,10 @@ public class ScanScreen extends Screen {
         row.addView(right, Ui.weight1());
         fields.addView(row);
         purposeField = Ui.field(host, fields, "摘要", "", 0);
+        journal = Ui.vertical(host);
+        journal.setBackground(Ui.round(host, Ui.CARD, 6, Ui.LINE));
+        journal.setPadding(Ui.dp(host, 12), 0, Ui.dp(host, 4), 0);
+        fields.addView(journal, Ui.matchWrap(host, 12));
         card.addView(scroll, new LinearLayout.LayoutParams(-1, -2));
 
         LinearLayout buttons = Ui.horizontal(host);
@@ -219,17 +226,21 @@ public class ScanScreen extends Screen {
                         .addOnSuccessListener(text -> {
                             ReceiptParser.Result r = ReceiptParser.parse(OcrLines.from(text), debits, credits, today());
                             if (OcrDump.enabled(host)) host.io.execute(() -> OcrDump.save(host, saved, text, r));
-                            showResult(saved, r, true);
+                            showResult(saved, r, true, debits, credits);
                         })
-                        .addOnFailureListener(e -> showResult(saved, ReceiptParser.parse("", debits, credits, today()), false));
+                        .addOnFailureListener(e -> showResult(saved, ReceiptParser.parse("", debits, credits, today()), false, debits, credits));
                 } catch (Exception e) {
-                    showResult(saved, ReceiptParser.parse("", debits, credits, today()), false);
+                    showResult(saved, ReceiptParser.parse("", debits, credits, today()), false, debits, credits);
                 }
             });
         });
     }
 
-    void showResult(File image, ReceiptParser.Result r, boolean ok) {
+    /**
+     * 読み取り結果を出す。仕訳（借方・貸方）は推定値を選んだ状態で、ONの科目から選び直せる。
+     * @param debits ONの借方科目 @param credits ONの貸方科目
+     */
+    void showResult(File image, ReceiptParser.Result r, boolean ok, List<String> debits, List<String> credits) {
         setBusy(false);
         if (!shown) { host.io.execute(() -> ImageStore.delete(image.getAbsolutePath())); return; } // 読取中に画面を離れた
         pending = new ReceiptEntity();
@@ -240,6 +251,9 @@ public class ScanScreen extends Screen {
         amountField.setText(r.amount);
         dateField.setText(r.date);
         purposeField.setText(r.purpose);
+        journal.removeAllViews();
+        debitSpinner = ReceiptActions.accountRow(host, journal, "借方", debits, r.debit);
+        creditSpinner = ReceiptActions.accountRow(host, journal, "貸方", credits, r.credit);
         resultWindow.setVisibility(View.VISIBLE);
         scanButton.setVisibility(View.GONE);
         if (!ok) host.toast("文字を読み取れませんでした。手入力してください");
@@ -251,6 +265,8 @@ public class ScanScreen extends Screen {
         pending.amount = amountField.getText().toString().trim().replace(",", "");
         pending.date = dateField.getText().toString().trim();
         pending.purpose = purposeField.getText().toString().trim();
+        pending.debit = ReceiptActions.selected(debitSpinner);
+        pending.credit = ReceiptActions.selected(creditSpinner);
         ReceiptEntity r = pending;
         ReceiptActions.save(host, r, () -> { if (pending == r) { pending = null; closeResult(); } });
     }

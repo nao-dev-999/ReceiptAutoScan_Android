@@ -164,15 +164,7 @@ public class ListScreen extends Screen {
     }
 
     private void exportZip() {
-        host.createZipFile("receipts_" + stamp() + ".zip", uri -> host.io.execute(() -> {
-            List<ReceiptEntity> all = host.db.receipts().all();
-            try (OutputStream os = host.getContentResolver().openOutputStream(uri)) {
-                int images = ZipExporter.write(os, all);
-                host.toast(all.size() + "件（画像" + images + "枚）をZIPに出力しました");
-            } catch (Exception e) {
-                host.toast("出力に失敗しました: " + e.getMessage());
-            }
-        }));
+        Exports.zipToPickedFile(host);
     }
 
     private void deleteAll() {

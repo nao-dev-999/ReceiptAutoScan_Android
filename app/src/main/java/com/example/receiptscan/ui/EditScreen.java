@@ -1,12 +1,12 @@
 package com.example.receiptscan.ui;
 
+import android.app.AlertDialog;
 import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
-import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
@@ -24,7 +24,6 @@ import java.util.List;
 
 /** 編集画面。ヘッダ（戻る・この1件を削除・保存）、サムネイル、取引項目、仕訳（借方・貸方）。 */
 public class EditScreen extends Screen {
-    private static final String NONE = "（未選択）";
     private final long id;
     private ReceiptEntity receipt;
     private LinearLayout body;
@@ -38,7 +37,7 @@ public class EditScreen extends Screen {
         View trash = Ui.iconButton(host, R.drawable.ic_delete, Ui.DANGER, "この領収書を削除", v -> delete());
         TextView save = Ui.pillButton(host, "保存", 0, v -> save());
         save.setLayoutParams(new LinearLayout.LayoutParams(-2, Ui.dp(host, 36)));
-        root.addView(Ui.header(host, "編集", host::pop, trash, save));
+        root.addView(Ui.header(host, "編集", this::close, trash, save));
         ScrollView scroll = new ScrollView(host);
         body = Ui.vertical(host);
         int p = Ui.dp(host, 16);
@@ -103,8 +102,8 @@ public class EditScreen extends Screen {
         body.addView(section("仕訳"));
         LinearLayout card = Ui.card(host);
         card.setBackground(Ui.round(host, Ui.CARD, 6, Ui.LINE));
-        debitSpinner = accountRow(card, "借方", debits, receipt.debit);
-        creditSpinner = accountRow(card, "貸方", credits, receipt.credit);
+        debitSpinner = ReceiptActions.accountRow(host, card, "借方", debits, receipt.debit);
+        creditSpinner = ReceiptActions.accountRow(host, card, "貸方", credits, receipt.credit);
         body.addView(card, Ui.matchWrap(host, 12));
     }
 
@@ -114,38 +113,45 @@ public class EditScreen extends Screen {
         return t;
     }
 
-    /** ONの科目を選択肢にする。今の値がOFF・削除済みでも消えないよう選択肢に残す。 */
-    private Spinner accountRow(LinearLayout parent, String label, List<String> options, String current) {
-        List<String> items = new ArrayList<>(options);
-        if (current.isEmpty()) items.add(0, NONE);
-        else if (!items.contains(current)) items.add(0, current);
-        LinearLayout row = Ui.horizontal(host);
-        row.addView(Ui.text(host, label, 15, Ui.TEXT, false), new LinearLayout.LayoutParams(Ui.dp(host, 56), -2));
-        Spinner s = new Spinner(host);
-        ArrayAdapter<String> a = new ArrayAdapter<>(host, android.R.layout.simple_spinner_item, items);
-        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        s.setAdapter(a);
-        s.setSelection(Math.max(0, items.indexOf(current.isEmpty() ? NONE : current)));
-        row.addView(s, Ui.weight1());
-        parent.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(host, 52)));
-        return s;
-    }
-
-    private static String selected(Spinner s) {
-        Object v = s.getSelectedItem();
-        return v == null || NONE.equals(v) ? "" : v.toString();
-    }
-
-    private void save() {
-        if (receipt == null) return;
+    /** 画面の入力内容。 */
+    private ReceiptEntity edited() {
         ReceiptEntity r = receipt.copy();
         r.date = dateField.getText().toString().trim();
         r.store = storeField.getText().toString().trim();
         r.purpose = purposeField.getText().toString().trim();
         r.amount = amountField.getText().toString().trim().replace(",", "");
-        r.debit = selected(debitSpinner);
-        r.credit = selected(creditSpinner);
-        ReceiptActions.save(host, r, host::pop);
+        r.debit = ReceiptActions.selected(debitSpinner);
+        r.credit = ReceiptActions.selected(creditSpinner);
+        return r;
+    }
+
+    /** 読み込んだときから変わったか。 */
+    boolean changed() {
+        if (receipt == null || dateField == null) return false;
+        ReceiptEntity r = edited();
+        return !(r.date.equals(receipt.date) && r.store.equals(receipt.store) && r.purpose.equals(receipt.purpose)
+            && r.amount.equals(receipt.amount) && r.debit.equals(receipt.debit) && r.credit.equals(receipt.credit));
+    }
+
+    private void save() {
+        if (receipt == null) return;
+        ReceiptActions.save(host, edited(), host::pop);
+    }
+
+    /** 戻る（ヘッダの←・端末の戻る）。変更があれば保存するか確認する。 */
+    private void close() {
+        if (!changed()) { host.pop(); return; }
+        new AlertDialog.Builder(host).setTitle("変更を保存しますか？")
+            .setMessage("保存しないで戻ると、変更した内容は失われます。")
+            .setPositiveButton("保存", (d, w) -> save())
+            .setNegativeButton("保存しない", (d, w) -> host.pop())
+            .setNeutralButton("キャンセル", null)
+            .show();
+    }
+
+    @Override public boolean onBackRequested() {
+        close();
+        return true;
     }
 
     private void delete() {

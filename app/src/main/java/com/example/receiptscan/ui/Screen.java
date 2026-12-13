@@ -22,4 +22,7 @@ public abstract class Screen {
 
     /** 非表示になるときに呼ばれる（カメラ停止・未保存画像の破棄など）。 */
     public void onHidden() {}
+
+    /** 戻る操作を画面で引き受けるなら true（未保存の確認など）。 */
+    public boolean onBackRequested() { return false; }
 }

@@ -1,7 +1,13 @@
 package com.example.receiptscan.ui;
 
 import android.app.DatePickerDialog;
+import android.content.Context;
+import android.widget.ArrayAdapter;
 import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.Spinner;
+import java.util.ArrayList;
+import java.util.List;
 import com.example.receiptscan.MainActivity;
 import com.example.receiptscan.data.ReceiptEntity;
 import com.example.receiptscan.util.ImageStore;
@@ -11,6 +17,32 @@ import java.util.Locale;
 /** スキャン画面・編集画面で共通の保存/削除処理。 */
 public final class ReceiptActions {
     private ReceiptActions() {}
+
+    static final String NONE = "（未選択）";
+
+    /** 「借方 [科目▼]」の1行。ONの科目を選択肢にし、今の値がOFF・削除済みでも消えないよう残す。 */
+    public static Spinner accountRow(Context c, LinearLayout parent, String label, List<String> options, String current) {
+        if (current == null) current = "";
+        List<String> items = new ArrayList<>(options);
+        if (current.isEmpty()) items.add(0, NONE);
+        else if (!items.contains(current)) items.add(0, current);
+        LinearLayout row = Ui.horizontal(c);
+        row.addView(Ui.text(c, label, 15, Ui.TEXT, false), new LinearLayout.LayoutParams(Ui.dp(c, 56), -2));
+        Spinner s = new Spinner(c);
+        ArrayAdapter<String> a = new ArrayAdapter<>(c, android.R.layout.simple_spinner_item, items);
+        a.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        s.setAdapter(a);
+        s.setSelection(Math.max(0, items.indexOf(current.isEmpty() ? NONE : current)));
+        row.addView(s, Ui.weight1());
+        parent.addView(row, new LinearLayout.LayoutParams(-1, Ui.dp(c, 52)));
+        return s;
+    }
+
+    /** 選ばれている科目。未選択なら空文字。 */
+    public static String selected(Spinner s) {
+        Object v = s == null ? null : s.getSelectedItem();
+        return v == null || NONE.equals(v) ? "" : v.toString();
+    }
 
     /** 入力チェック。問題があればメッセージ、なければ null。 */
     public static String validate(ReceiptEntity r) {

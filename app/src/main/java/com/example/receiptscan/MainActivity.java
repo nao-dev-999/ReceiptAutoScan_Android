@@ -22,6 +22,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.example.receiptscan.data.ReceiptDatabase;
 import com.example.receiptscan.ui.ListScreen;
+import com.example.receiptscan.ui.PcScreen;
 import com.example.receiptscan.ui.PlaceholderScreen;
 import com.example.receiptscan.ui.ScanScreen;
 import com.example.receiptscan.ui.Screen;
@@ -91,6 +92,7 @@ public class MainActivity extends AppCompatActivity {
 
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override public void handleOnBackPressed() {
+                if (!stack.isEmpty() && stack.peek().onBackRequested()) return;
                 if (stack.size() > 1) pop();
                 else { setEnabled(false); getOnBackPressedDispatcher().onBackPressed(); setEnabled(true); }
             }
@@ -131,7 +133,7 @@ public class MainActivity extends AppCompatActivity {
         if (tabRoots[tab] == null) {
             switch (tab) {
                 case TAB_SCAN: tabRoots[tab] = new ScanScreen(this); break;
-                case TAB_PC: tabRoots[tab] = new PlaceholderScreen(this, "PC連携", false); break;
+                case TAB_PC: tabRoots[tab] = new PcScreen(this); break;
                 case TAB_LIST: tabRoots[tab] = new ListScreen(this); break;
                 default: tabRoots[tab] = new SettingsScreen(this); break;
             }
