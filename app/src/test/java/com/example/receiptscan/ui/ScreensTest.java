@@ -185,6 +185,36 @@ public class ScreensTest {
         assertTrue(currentScreen() instanceof ListScreen);
         assertEquals("三井のリパーク", bg(() -> activity.db.receipts().all()).get(0).store);
 
+        // フッターのタブで離れるときも確認する。キャンセルは編集を続け、「保存」は保存してから切り替える
+        clickableAncestor(findText(activity.getWindow().getDecorView(), "三井のリパーク")).performClick();
+        settle();
+        edit = (EditScreen) currentScreen();
+        storeLabel = findText(activity.getWindow().getDecorView(), "取引先");
+        store = (android.widget.EditText) ((ViewGroup) storeLabel.getParent()).getChildAt(1);
+        store.setText("三井のリパーク 3");
+        activity.requestTab(MainActivity.TAB_SETTINGS);
+        settle();
+        ask = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        assertTrue(ask.isShowing());
+        ask.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).performClick();
+        settle();
+        assertTrue(currentScreen() instanceof EditScreen);
+        activity.requestTab(MainActivity.TAB_SETTINGS);
+        settle();
+        ask = (android.app.AlertDialog) org.robolectric.shadows.ShadowDialog.getLatestDialog();
+        ask.getButton(android.app.AlertDialog.BUTTON_POSITIVE).performClick();
+        settle();
+        assertTrue(currentScreen() instanceof SettingsScreen);
+        assertEquals("三井のリパーク 3", bg(() -> activity.db.receipts().all()).get(0).store);
+        // 変更が無ければ確認せずに切り替わる
+        activity.selectTab(MainActivity.TAB_LIST);
+        settle();
+        clickableAncestor(findText(activity.getWindow().getDecorView(), "三井のリパーク 3")).performClick();
+        settle();
+        activity.requestTab(MainActivity.TAB_PC);
+        settle();
+        assertTrue(currentScreen() instanceof PcScreen);
+
         activity.selectTab(MainActivity.TAB_SETTINGS);
         shot("5_settings");
         clickableAncestor(findText(activity.getWindow().getDecorView(), "貸方科目を編集")).performClick();

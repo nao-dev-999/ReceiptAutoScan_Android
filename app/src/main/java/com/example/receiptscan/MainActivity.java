@@ -122,7 +122,7 @@ public class MainActivity extends AppCompatActivity {
             label.setGravity(Gravity.CENTER);
             item.addView(label, new LinearLayout.LayoutParams(-1, -2));
             item.setContentDescription(TAB_LABELS[i]);
-            item.setOnClickListener(v -> selectTab(tab));
+            item.setOnClickListener(v -> requestTab(tab));
             tabIcons[i] = icon; tabTexts[i] = label;
             f.addView(item, new LinearLayout.LayoutParams(0, -2, 1f));
         }
@@ -142,6 +142,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /** フッターのタブを選ぶ。積んでいた画面は閉じてタブの最初の画面を出す。 */
+    /** フッターのタブを押したとき。表示中の画面に未保存の変更があれば確認してから切り替える。 */
+    public void requestTab(int tab) {
+        if (!stack.isEmpty() && stack.peek().onLeaveRequested(() -> selectTab(tab))) return;
+        selectTab(tab);
+    }
+
     public void selectTab(int tab) {
         if (!stack.isEmpty()) stack.peek().onHidden();
         stack.clear();

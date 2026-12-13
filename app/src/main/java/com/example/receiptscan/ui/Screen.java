@@ -25,4 +25,10 @@ public abstract class Screen {
 
     /** 戻る操作を画面で引き受けるなら true（未保存の確認など）。 */
     public boolean onBackRequested() { return false; }
+
+    /**
+     * フッターのタブでこの画面を離れようとしたときに呼ばれる。
+     * 確認などで引き受けるなら true を返し、離れてよくなったら leave を実行する。
+     */
+    public boolean onLeaveRequested(Runnable leave) { return false; }
 }

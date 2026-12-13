@@ -37,7 +37,7 @@ public class EditScreen extends Screen {
         View trash = Ui.iconButton(host, R.drawable.ic_delete, Ui.DANGER, "この領収書を削除", v -> delete());
         TextView save = Ui.pillButton(host, "保存", 0, v -> save());
         save.setLayoutParams(new LinearLayout.LayoutParams(-2, Ui.dp(host, 36)));
-        root.addView(Ui.header(host, "編集", this::close, trash, save));
+        root.addView(Ui.header(host, "編集", () -> confirmLeave(host::pop), trash, save));
         ScrollView scroll = new ScrollView(host);
         body = Ui.vertical(host);
         int p = Ui.dp(host, 16);
@@ -133,24 +133,35 @@ public class EditScreen extends Screen {
             && r.amount.equals(receipt.amount) && r.debit.equals(receipt.debit) && r.credit.equals(receipt.credit));
     }
 
-    private void save() {
+    private void save() { save(host::pop); }
+
+    private void save(Runnable after) {
         if (receipt == null) return;
-        ReceiptActions.save(host, edited(), host::pop);
+        ReceiptActions.save(host, edited(), after);
     }
 
-    /** 戻る（ヘッダの←・端末の戻る）。変更があれば保存するか確認する。 */
-    private void close() {
-        if (!changed()) { host.pop(); return; }
+    /**
+     * 編集画面を離れる（←・端末の戻る・フッターのタブ）。変更があれば保存するか確認する。
+     * leave は離れる処理（一覧に戻る、タブを切り替える）。保存したときは保存後に実行する。
+     */
+    private void confirmLeave(Runnable leave) {
+        if (!changed()) { leave.run(); return; }
         new AlertDialog.Builder(host).setTitle("変更を保存しますか？")
             .setMessage("保存しないで戻ると、変更した内容は失われます。")
-            .setPositiveButton("保存", (d, w) -> save())
-            .setNegativeButton("保存しない", (d, w) -> host.pop())
+            .setPositiveButton("保存", (d, w) -> save(leave))
+            .setNegativeButton("保存しない", (d, w) -> leave.run())
             .setNeutralButton("キャンセル", null)
             .show();
     }
 
     @Override public boolean onBackRequested() {
-        close();
+        confirmLeave(host::pop);
+        return true;
+    }
+
+    @Override public boolean onLeaveRequested(Runnable leave) {
+        if (!changed()) return false;
+        confirmLeave(leave);
         return true;
     }
 
